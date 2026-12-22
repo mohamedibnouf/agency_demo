@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Travel OS | نظام إدارة السفر والسياحة</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Cairo (Arabic) & Inter (English) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- React 18 & Babel (for zero-build deployment on GitHub/Vercel) -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Lucide Icons (UMD) -->
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+
+    <style>
+      body {
+        margin: 0;
+        background-color: #f8fafc;
+        font-family: 'Cairo', 'Inter', sans-serif;
+      }
+      @media print {
+        aside, header, .no-print {
+          display: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useState, useMemo, useEffect } = React;
+
+      // Helper component to render Lucide SVG icons in single-file HTML mode
+      function Icon({ name, className = 'w-4 h-4' }) {
+        const ref = React.useRef(null);
+        useEffect(() => {
+          if (ref.current && window.lucide) {
+            ref.current.innerHTML = `<i data-lucide="${name}" class="${className}"></i>`;
+            window.lucide.createIcons({ root: ref.current });
+          }
+        }, [name, className]);
+        return <span ref={ref} className="inline-flex items-center justify-center shrink-0" />;
+      }
+
+      // =====================================================================
+      // TRANSLATIONS & DICTIONARY (Arabic RTL & English LTR)
+      // =====================================================================
+      const I18N = {
+        ar: {
+          brand: 'اسم الوكالة',
+          brandSub: 'نظام إدارة السفر والسياحة',
+          nav: {
+            dashboard: 'لوحة القيادة',
+            tasks: 'إدارة المهام (ClickUp)',
+            bookings: 'الحجوزات والعمليات',
+            finance: 'المالية والتحصيل',
+            hr: 'الحضور والموارد البشرية',
+            attendance: 'حضوري (بصمة الموقع)',
+            clients: 'العملاء والجوازات',
+            suppliers: 'الموردين والوكلاء',
+            architecture: 'مزايا النظام والربط',
+          },
+          roles: {
+            admin: 'المدير العام',
+            agent: 'موظف حجوزات',
+            accountant: 'المحاسب المالي',
+            visa: 'أخصائي تأشيرات وعمرة',
+          },
+          switcher: {
+            title: 'تبديل الحساب (عرض الصلاحيات)',
+            subtitle: 'اختر موظفاً لمشاهدة الشاشات والصلاحيات المخصصة له:',
+            current: 'نشط حالياً',
+            btnLabel: 'تبديل الحساب',
+          },
+          tasks: {
+            title: 'إدارة المهام والعمليات (ClickUp Style)',
+            subtitleAdmin: 'عرض كامل لجميع مهام الوكالة مع صلاحية الإسناد والمتابعة والتعديل لجميع الموظفين.',
+            subtitleEmp: 'عرض مقيد حسب صلاحيات حسابك: تظهر لك المهام المسندة إليك فقط.',
+            boardView: 'لوحة كانبان',
+            listView: 'عرض القائمة',
+            newTaskBtn: 'مهمة جديدة',
+            colTodo: 'قيد الانتظار',
+            colInProgress: 'جاري التنفيذ',
+            colReview: 'قيد المراجعة',
+            colDone: 'مكتملة',
+            priority: { urgent: 'عاجل', high: 'مرتفع', normal: 'عادي', low: 'منخفض' },
+            moveNext: 'نقل ←',
+            rbacBannerAdmin: 'وضع المدير العام: لديك صلاحية كاملة لعرض وتعديل جميع الصفحات والمهام.',
+            rbacBannerEmp: 'وضع صلاحيات الموظف: الصفحات والمهام مقيدة بما يخص دورك الوظيفي فقط.',
+          },
+          status: {
+            online: 'متصل - تمت المزامنة',
+            offline: 'وضع عدم الاتصال (محلي)',
+            confirmed: 'مؤكد',
+            pending: 'بانتظار الدفع',
+            ticketed: 'مصدرة تذكرة',
+            approved: 'معتمد',
+            rejected: 'مرفوض',
+            verifying: 'قيد التحقق (بنكك)',
+          },
+          types: { all: 'الكل', flight: 'طيران', umrah: 'عمرة وحج', visa: 'تأشيرات', hotel: 'فنادق' },
+          attendance: {
+            title: 'حضوري (بصمة الموقع الجغرافي)',
+            hrTitle: 'الحضور والموارد البشرية',
+            subtitle: 'تسجيل الحضور والانصراف عبر نطاق الفرع الجغرافي (Geofence) مع دعم العمل دون إنترنت.',
+            hrSubtitle: 'مراقبة مباشرة لحضور جميع الموظفين، المسافة من الفرع، واعتماد الحضور عن بُعد.',
+            inside: 'داخل نطاق الفرع (45 متر)',
+            outside: 'خارج نطاق الفرع (850 متر)',
+            offline: 'بدون إنترنت (حفظ محلي)',
+            checkInBtn: 'تسجيل حضور',
+            checkOutBtn: 'تسجيل انصراف',
+            remoteBtn: 'طلب حضور عن بُعد',
+          },
+        },
+        en: {
+          brand: 'Agency Name',
+          brandSub: 'Travel & Tourism ERP',
+          nav: {
+            dashboard: 'Executive Dashboard',
+            tasks: 'Task Manager (ClickUp)',
+            bookings: 'Bookings & Ops',
+            finance: 'Finance & Bankak',
+            hr: 'HR & Attendance Control',
+            attendance: 'My Attendance (GPS)',
+            clients: 'Clients & Passports',
+            suppliers: 'Suppliers & Agents',
+            architecture: 'Sudan-Ready Architecture',
+          },
+          roles: {
+            admin: 'General Manager',
+            agent: 'Ticketing Agent',
+            accountant: 'Financial Accountant',
+            visa: 'Visa & Umrah Specialist',
+          },
+          switcher: {
+            title: 'Switch Account (RBAC Demo)',
+            subtitle: 'Select an employee to preview their tailored permissions:',
+            current: 'Active',
+            btnLabel: 'Switch Account',
+          },
+          tasks: {
+            title: 'Task Management (ClickUp Style)',
+            subtitleAdmin: 'Full visibility over all agency tasks with assignment and control for every employee.',
+            subtitleEmp: 'Restricted by account RBAC: showing only tasks assigned to your account.',
+            boardView: 'Kanban Board',
+            listView: 'List View',
+            newTaskBtn: 'New Task',
+            colTodo: 'To Do',
+            colInProgress: 'In Progress',
+            colReview: 'In Review',
+            colDone: 'Done',
+            priority: { urgent: 'Urgent', high: 'High', normal: 'Normal', low: 'Low' },
+            moveNext: 'Next →',
+            rbacBannerAdmin: 'General Manager Mode: Full access to all pages, finances, and team tasks.',
+            rbacBannerEmp: 'Employee RBAC Mode: Pages and tasks are strictly filtered to your role.',
+          },
+          status: {
+            online: 'Online - Synced',
+            offline: 'Offline Mode (Local)',
+            confirmed: 'Confirmed',
+            pending: 'Pending Payment',
+            ticketed: 'Ticketed',
+            approved: 'Approved',
+            rejected: 'Rejected',
+            verifying: 'Bankak Review',
+          },
+          types: { all: 'All', flight: 'Flights', umrah: 'Umrah & Hajj', visa: 'Visas', hotel: 'Hotels' },
+          attendance: {
+            title: 'My Attendance (GPS Geofence)',
+            hrTitle: 'HR & Attendance Control',
+            subtitle: 'Check in and out within the branch geofence radius with offline caching support.',
+            hrSubtitle: 'Live board of all employees, distance from branch, and remote check-in approvals.',
+            inside: 'Inside Branch (45m)',
+            outside: 'Outside Branch (850m)',
+            offline: 'Offline (Local Save)',
+            checkInBtn: 'Check In',
+            checkOutBtn: 'Check Out',
+            remoteBtn: 'Request Remote Check-In',
+          },
+        },
+      };
+
+      const EMPLOYEE_ACCOUNTS = [
+        {
+          id: 'emp-admin',
+          nameAr: 'د. محمد الفاتح',
+          nameEn: 'Dr. Mohamed Elfatih',
+          role: 'admin',
+          branchAr: 'بورتسودان الرئيسي',
+          branchEn: 'Port Sudan HQ',
+          avatar: 'MF',
+          color: 'bg-slate-900',
+          allowedTabs: ['dashboard', 'tasks', 'bookings', 'finance', 'hr', 'clients', 'suppliers', 'architecture'],
+        },
+        {
+          id: 'emp-agent',
+          nameAr: 'عمر صديق',
+          nameEn: 'Omer Siddig',
+          role: 'agent',
+          branchAr: 'بورتسودان الرئيسي',
+          branchEn: 'Port Sudan HQ',
+          avatar: 'OS',
+          color: 'bg-indigo-600',
+          allowedTabs: ['tasks', 'bookings', 'clients', 'attendance'],
+        },
+        {
+          id: 'emp-acc',
+          nameAr: 'أميرة خالد',
+          nameEn: 'Amira Khalid',
+          role: 'accountant',
+          branchAr: 'الخرطوم - الرياض',
+          branchEn: 'Khartoum - Al-Riyadh',
+          avatar: 'AK',
+          color: 'bg-emerald-600',
+          allowedTabs: ['tasks', 'finance', 'suppliers', 'attendance'],
+        },
+        {
+          id: 'emp-visa',
+          nameAr: 'هيثم عبد الله',
+          nameEn: 'Haitham Abdallah',
+          role: 'visa',
+          branchAr: 'بورتسودان الرئيسي',
+          branchEn: 'Port Sudan HQ',
+          avatar: 'HA',
+          color: 'bg-amber-600',
+          allowedTabs: ['tasks', 'bookings', 'clients', 'attendance'],
+        },
+      ];
+
+      const INITIAL_TASKS = [
+        { id: 'TSK-101', titleAr: 'إصدار تذكرة PZU-JED قبل انتهاء مهلة PNR', titleEn: 'Issue PZU-JED ticket before PNR deadline', assigneeId: 'emp-agent', priority: 'urgent', status: 'todo', dueDate: '2026-12-23', linkedRef: 'NW-8492A' },
+        { id: 'TSK-102', titleAr: 'مطابقة إشعار بنكك #88412 مع كشف الحساب', titleEn: 'Verify Bankak receipt #88412', assigneeId: 'emp-acc', priority: 'high', status: 'in_progress', dueDate: '2026-12-23', linkedRef: 'TXN-88412' },
+        { id: 'TSK-103', titleAr: 'تجهيز ملفات تأشيرات قروب عمرة يناير (5 أفراد)', titleEn: 'Prepare Jan Umrah Group visa files', assigneeId: 'emp-visa', priority: 'high', status: 'review', dueDate: '2026-12-26', linkedRef: 'NW-7731B' },
+        { id: 'TSK-104', titleAr: 'مراجعة حد الائتمان مع شركة تاركو للطيران', titleEn: 'Review credit limit with Tarco Aviation', assigneeId: 'emp-admin', priority: 'normal', status: 'todo', dueDate: '2026-12-28', linkedRef: 'S-1' },
+        { id: 'TSK-105', titleAr: 'إرسال تذكير واتساب بتجديد جواز سفر د. طارق', titleEn: 'Send WhatsApp passport renewal reminder', assigneeId: 'emp-agent', priority: 'normal', status: 'done', dueDate: '2026-12-22', linkedRef: 'P04412098' },
+      ];
+
+      const INITIAL_BOOKINGS = [
+        { id: 'NW-8492A', clientAr: 'محمد عثمان الأمين', clientEn: 'Mohamed Osman Elamin', type: 'flight', route: 'PZU ✈ JED', airline: 'Tarco Aviation', date: '2026-12-28', amountUsd: 420, method: 'Bankak', status: 'pending', passport: 'P09482711' },
+        { id: 'NW-7731B', clientAr: 'عائلة د. طارق حسن', clientEn: 'Dr. Tariq Hassan Family', type: 'umrah', route: 'PZU ✈ MED / JED', airline: 'Saudia', date: '2027-01-05', amountUsd: 3850, method: 'Cash USD', status: 'ticketed', passport: 'P04412098' },
+        { id: 'NW-6120C', clientAr: 'سارة إبراهيم دفع الله', clientEn: 'Sara Ibrahim Dafalla', type: 'flight', route: 'PZU ✈ CAI', airline: 'Badr Airlines', date: '2026-12-24', amountUsd: 310, method: 'Bankak', status: 'confirmed', passport: 'P08823144' },
+        { id: 'NW-5549D', clientAr: 'أحمد بابكر المهدي', clientEn: 'Ahmed Babiker Elmahdi', type: 'visa', route: 'UAE 30-Day Visa', airline: 'Dubai Visa Center', date: '2027-01-10', amountUsd: 165, method: 'Fawry', status: 'confirmed', passport: 'P07731920' },
+        { id: 'NW-4410E', clientAr: 'فاطمة الزهراء علي', clientEn: 'Fatima Al-Zahra Ali', type: 'hotel', route: 'Riyadh - Olaya Suites', airline: 'Direct Contract', date: '2026-12-30', amountUsd: 680, method: 'Agent Credit', status: 'pending', passport: 'P06190233' },
+      ];
+
+      const INITIAL_BANKAK = [
+        { id: 'BK-1', txId: 'TXN-88412', senderAr: 'محمد عثمان الأمين', senderEn: 'Mohamed Osman', amountSdg: 1050000, pnr: 'NW-8492A', status: 'verifying' },
+        { id: 'BK-2', txId: 'TXN-88509', senderAr: 'فاطمة الزهراء علي', senderEn: 'Fatima Al-Zahra', amountSdg: 1700000, pnr: 'NW-4410E', status: 'verifying' },
+        { id: 'BK-3', txId: 'TXN-88633', senderAr: 'معتصم يوسف حاج', senderEn: 'Moatasim Yousif', amountSdg: 775000, pnr: 'NW-6120C', status: 'approved' },
+      ];
+
+      const INITIAL_TEAM_ATT = [
+        { id: 'a1', empId: 'emp-admin', nameAr: 'د. محمد الفاتح', nameEn: 'Dr. Mohamed Elfatih', role: 'admin', branchAr: 'بورتسودان الرئيسي', branchEn: 'Port Sudan HQ', distanceM: 18, checkIn: '08:15 AM', status: 'present' },
+        { id: 'a2', empId: 'emp-agent', nameAr: 'عمر صديق', nameEn: 'Omer Siddig', role: 'agent', branchAr: 'بورتسودان الرئيسي', branchEn: 'Port Sudan HQ', distanceM: 42, checkIn: '08:28 AM', status: 'present' },
+        { id: 'a3', empId: 'emp-acc', nameAr: 'أميرة خالد', nameEn: 'Amira Khalid', role: 'accountant', branchAr: 'الخرطوم - الرياض', branchEn: 'Khartoum - Al-Riyadh', distanceM: 850, checkIn: '08:52 AM', status: 'remote_pending' },
+        { id: 'a4', empId: 'emp-visa', nameAr: 'هيثم عبد الله', nameEn: 'Haitham Abdallah', role: 'visa', branchAr: 'بورتسودان الرئيسي', branchEn: 'Port Sudan HQ', distanceM: 35, checkIn: '08:41 AM', status: 'late' },
+      ];
+
+      const INITIAL_CLIENTS = [
+        { id: 'C-1', nameAr: 'محمد عثمان الأمين', nameEn: 'Mohamed Osman', passport: 'P09482711', expiry: '2028-04-15', expiringSoon: false, spendUsd: 1840, phone: '249912345678' },
+        { id: 'C-2', nameAr: 'د. طارق حسن محمد', nameEn: 'Dr. Tariq Hassan', passport: 'P04412098', expiry: '2027-03-10', expiringSoon: true, spendUsd: 6420, phone: '249912889900' },
+        { id: 'C-3', nameAr: 'سارة إبراهيم دفع الله', nameEn: 'Sara Ibrahim', passport: 'P08823144', expiry: '2029-11-22', expiringSoon: false, spendUsd: 4120, phone: '249123456789' },
+      ];
+
+      const INITIAL_SUPPLIERS = [
+        { id: 'S-1', name: 'Tarco Aviation', catAr: 'طيران إقليمي', catEn: 'Regional Airline', limitUsd: 25000, usedUsd: 18400 },
+        { id: 'S-2', name: 'Badr Airlines', catAr: 'طيران محلي ودولي', catEn: 'Domestic & Intl', limitUsd: 30000, usedUsd: 12200 },
+        { id: 'S-3', name: 'Saudia (GDS)', catAr: 'طيران دولي وعمرة', catEn: 'Intl & Umrah', limitUsd: 50000, usedUsd: 21500 },
+      ];
+
+      function App() {
+        const [lang, setLang] = useState('ar');
+        const [activeTab, setActiveTab] = useState('dashboard');
+        const [sidebarOpen, setSidebarOpen] = useState(false);
+        const [isOffline, setIsOffline] = useState(false);
+        const [currency, setCurrency] = useState('USD');
+        const [sdgRate, setSdgRate] = useState(2500);
+        const [currentUserId, setCurrentUserId] = useState('emp-admin');
+        const [showSwitcher, setShowSwitcher] = useState(false);
+
+        const [tasks, setTasks] = useState(INITIAL_TASKS);
+        const [taskView, setTaskView] = useState('kanban');
+        const [bookings, setBookings] = useState(INITIAL_BOOKINGS);
+        const [bankak, setBankak] = useState(INITIAL_BANKAK);
+        const [teamAtt, setTeamAtt] = useState(INITIAL_TEAM_ATT);
+        const [simLoc, setSimLoc] = useState('inside');
+        const [myAttStatus, setMyAttStatus] = useState('none');
+
+        const isRtl = lang === 'ar';
+        const t = I18N[lang];
+        const currentUser = useMemo(() => EMPLOYEE_ACCOUNTS.find((u) => u.id === currentUserId) || EMPLOYEE_ACCOUNTS[0], [currentUserId]);
+
+        useEffect(() => {
+          document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
+          document.documentElement.lang = lang;
+          document.body.style.fontFamily = isRtl ? "'Cairo', sans-serif" : "'Inter', sans-serif";
+        }, [lang, isRtl]);
+
+        const formatMoney = (usd) => {
+          if (currency === 'SDG') return `${Math.round(usd * sdgRate).toLocaleString()} ${isRtl ? 'ج.س' : 'SDG'}`;
+          if (currency === 'SAR') return `${Math.round(usd * 3.75).toLocaleString()} ${isRtl ? 'ر.س' : 'SAR'}`;
+          return `$${Number(usd).toLocaleString()}`;
+        };
+
+        const switchAccount = (emp) => {
+          setCurrentUserId(emp.id);
+          setShowSwitcher(false);
+          if (!emp.allowedTabs.includes(activeTab)) {
+            setActiveTab(emp.allowedTabs[0]);
+          }
+        };
+
+        const moveTask = (id, status) => {
+          const order = ['todo', 'in_progress', 'review', 'done'];
+          const next = order[(order.indexOf(status) + 1) % order.length];
+          setTasks((prev) => prev.map((tk) => (tk.id === id ? { ...tk, status: next } : tk)));
+        };
+
+        const handleBankak = (id, decision) => {
+          const item = bankak.find((x) => x.id === id);
+          setBankak((prev) => prev.map((x) => (x.id === id ? { ...x, status: decision } : x)));
+          if (item && decision === 'approved') {
+            setBookings((prev) => prev.map((b) => (b.id === item.pnr ? { ...b, status: 'confirmed' } : b)));
+          }
+        };
+
+        const visibleTasks = currentUser.role === 'admin' ? tasks : tasks.filter((tk) => tk.assigneeId === currentUser.id);
+        const pendingBankakCount = bankak.filter((x) => x.status === 'verifying').length;
+
+        const allNav = [
+          { id: 'dashboard', label: t.nav.dashboard, icon: 'layout-dashboard' },
+          { id: 'tasks', label: t.nav.tasks, icon: 'check-square' },
+          { id: 'bookings', label: t.nav.bookings, icon: 'plane' },
+          { id: 'finance', label: t.nav.finance, icon: 'wallet', badge: pendingBankakCount || null },
+          { id: 'hr', label: t.nav.hr, icon: 'user-check' },
+          { id: 'attendance', label: t.nav.attendance, icon: 'map-pin' },
+          { id: 'clients', label: t.nav.clients, icon: 'users' },
+          { id: 'suppliers', label: t.nav.suppliers, icon: 'building-2' },
+          { id: 'architecture', label: t.nav.architecture, icon: 'cpu' },
+        ];
+        const navItems = allNav.filter((n) => currentUser.allowedTabs.includes(n.id));
+
+        const badge = (status) => {
+          const map = {
+            confirmed: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+            ticketed: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+            approved: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+            pending: 'bg-amber-50 text-amber-700 border-amber-200',
+            verifying: 'bg-amber-50 text-amber-700 border-amber-200',
+            rejected: 'bg-rose-50 text-rose-700 border-rose-200',
+          };
+          return (
+            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${map[status] || map.pending}`}>
+              {t.status[status] || status}
+            </span>
+          );
+        };
+
+        return (
+          <div className="min-h-screen flex bg-slate-50 text-slate-900">
+            {sidebarOpen && (
+              <div className="fixed inset-0 z-40 bg-slate-900/50 lg:hidden" onClick={() => setSidebarOpen(false)} />
+            )}
+
+            {/* Sidebar */}
+            <aside className={`fixed lg:sticky top-0 z-50 h-screen w-72 bg-white border-e border-slate-200 flex flex-col justify-between transition-transform duration-300 ${sidebarOpen ? 'translate-x-0' : isRtl ? 'translate-x-full lg:translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
+              <div className="flex-1 overflow-y-auto">
+                <div className="h-16 px-5 border-b border-slate-100 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-slate-900 text-indigo-400 flex items-center justify-center">
+                      <Icon name="plane" className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h1 className="text-sm font-extrabold">{t.brand}</h1>
+                      <p className="text-[10px] text-slate-500 font-semibold">{t.brandSub}</p>
+                    </div>
+                  </div>
+                  <button onClick={() => setSidebarOpen(false)} className="lg:hidden p-1.5 text-slate-400">
+                    <Icon name="x" className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <nav className="p-4 space-y-1">
+                  {navItems.map((item) => {
+                    const active = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => { setActiveTab(item.id); setSidebarOpen(false); }}
+                        className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all ${active ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50'}`}
+                      >
+                        <span className="flex items-center gap-3">
+                          <Icon name={item.icon} className="w-4 h-4" />
+                          {item.label}
+                        </span>
+                        {item.badge && (
+                          <span className="px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-500 text-white">{item.badge}</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </nav>
+              </div>
+
+              <div className="p-4 border-t border-slate-100">
+                <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-200 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className={`w-9 h-9 rounded-full ${currentUser.color} text-white flex items-center justify-center font-bold text-xs shrink-0`}>{currentUser.avatar}</div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold truncate">{isRtl ? currentUser.nameAr : currentUser.nameEn}</p>
+                      <p className="text-[11px] text-indigo-600 font-semibold truncate">{t.roles[currentUser.role]}</p>
+                    </div>
+                  </div>
+                  <button onClick={() => setShowSwitcher(true)} className="text-[10px] font-bold px-2 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 shrink-0">
+                    {t.switcher.btnLabel}
+                  </button>
+                </div>
+              </div>
+            </aside>
+
+            {/* Main Content */}
+            <div className="flex-1 flex flex-col min-w-0">
+              <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur border-b border-slate-200 px-4 lg:px-8 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <button onClick={() => setSidebarOpen(true)} className="lg:hidden p-2 rounded-lg border border-slate-200">
+                    <Icon name="menu" className="w-5 h-5" />
+                  </button>
+                  <button onClick={() => setIsOffline(!isOffline)} className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border ${isOffline ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
+                    <Icon name={isOffline ? 'wifi-off' : 'wifi'} className="w-3.5 h-3.5" />
+                    {isOffline ? t.status.offline : t.status.online}
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
+                    {['USD', 'SAR', 'SDG'].map((c) => (
+                      <button key={c} onClick={() => setCurrency(c)} className={`px-2 py-1 rounded text-[11px] font-bold ${currency === c ? 'bg-white shadow-sm' : 'text-slate-500'}`}>{c}</button>
+                    ))}
+                  </div>
+                  <button onClick={() => setLang(isRtl ? 'en' : 'ar')} className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold">
+                    {isRtl ? 'EN' : 'عربي'}
+                  </button>
+                  <button onClick={() => setShowSwitcher(true)} className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold">
+                    {t.roles[currentUser.role]}
+                  </button>
+                </div>
+              </header>
+
+              <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto space-y-6">
+                {/* RBAC Banner */}
+                <div className={`rounded-xl px-4 py-2.5 border text-xs font-semibold flex flex-wrap items-center justify-between gap-2 ${currentUser.role === 'admin' ? 'bg-slate-900 text-white border-slate-800' : 'bg-indigo-50 text-indigo-900 border-indigo-200'}`}>
+                  <span>{currentUser.role === 'admin' ? t.tasks.rbacBannerAdmin : t.tasks.rbacBannerEmp}</span>
+                  <span className="font-bold opacity-90">{isRtl ? currentUser.nameAr : currentUser.nameEn} • {t.roles[currentUser.role]}</span>
+                </div>
+
+                {/* 1. DASHBOARD */}
+                {activeTab === 'dashboard' && (
+                  <div className="space-y-6">
+                    <h1 className="text-2xl font-extrabold">{t.nav.dashboard}</h1>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                      <div className="bg-white p-5 rounded-2xl border border-slate-200">
+                        <p className="text-xs font-semibold text-slate-500">{isRtl ? 'إيرادات الشهر' : 'Monthly Revenue'}</p>
+                        <p className="text-2xl font-extrabold mt-2">{formatMoney(52600)}</p>
+                        <p className="text-xs text-emerald-600 font-bold mt-2">+18.4% {isRtl ? 'عن الشهر الماضي' : 'vs last month'}</p>
+                      </div>
+                      <div className="bg-white p-5 rounded-2xl border border-slate-200">
+                        <p className="text-xs font-semibold text-slate-500">{isRtl ? 'الحجوزات النشطة' : 'Active Bookings'}</p>
+                        <p className="text-2xl font-extrabold mt-2">{bookings.length + 112}</p>
+                        <p className="text-xs text-indigo-600 font-bold mt-2">12 {isRtl ? 'حجز اليوم' : 'today'}</p>
+                      </div>
+                      <div onClick={() => setActiveTab('finance')} className="bg-white p-5 rounded-2xl border border-amber-200 cursor-pointer">
+                        <p className="text-xs font-semibold text-slate-500">{isRtl ? 'إشعارات بنكك للتحقق' : 'Pending Bankak'}</p>
+                        <p className="text-2xl font-extrabold text-amber-600 mt-2">{pendingBankakCount}</p>
+                        <p className="text-xs text-amber-700 font-bold mt-2">{isRtl ? 'تتطلب مراجعة فورية' : 'Needs review'}</p>
+                      </div>
+                      <div className="bg-white p-5 rounded-2xl border border-slate-200">
+                        <p className="text-xs font-semibold text-slate-500">{isRtl ? 'تأشيرات وعمرة قيد الإجراء' : 'Visas / Umrah'}</p>
+                        <p className="text-2xl font-extrabold mt-2">20</p>
+                        <p className="text-xs text-slate-500 font-bold mt-2">6 {isRtl ? 'قيد الإصدار' : 'issuing'}</p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 2. CLICKUP TASKS */}
+                {activeTab === 'tasks' && (
+                  <div className="space-y-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h1 className="text-2xl font-extrabold">{t.tasks.title}</h1>
+                        <p className="text-sm text-slate-500">{currentUser.role === 'admin' ? t.tasks.subtitleAdmin : t.tasks.subtitleEmp}</p>
+                      </div>
+                      <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+                        <button onClick={() => setTaskView('kanban')} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${taskView === 'kanban' ? 'bg-white shadow-sm' : 'text-slate-500'}`}>{t.tasks.boardView}</button>
+                        <button onClick={() => setTaskView('list')} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${taskView === 'list' ? 'bg-white shadow-sm' : 'text-slate-500'}`}>{t.tasks.listView}</button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                      {[
+                        { key: 'todo', label: t.tasks.colTodo, accent: 'border-t-slate-400' },
+                        { key: 'in_progress', label: t.tasks.colInProgress, accent: 'border-t-indigo-500' },
+                        { key: 'review', label: t.tasks.colReview, accent: 'border-t-amber-500' },
+                        { key: 'done', label: t.tasks.colDone, accent: 'border-t-emerald-500' },
+                      ].map((col) => {
+                        const list = visibleTasks.filter((tk) => tk.status === col.key);
+                        return (
+                          <div key={col.key} className={`bg-slate-100 rounded-2xl p-3.5 border border-slate-200 border-t-4 ${col.accent} space-y-2.5 min-h-[260px]`}>
+                            <div className="flex items-center justify-between text-xs font-extrabold">
+                              <span>{col.label}</span>
+                              <span className="bg-white px-2 py-0.5 rounded-full border border-slate-200">{list.length}</span>
+                            </div>
+                            {list.map((tk) => {
+                              const emp = EMPLOYEE_ACCOUNTS.find((e) => e.id === tk.assigneeId) || EMPLOYEE_ACCOUNTS[0];
+                              return (
+                                <div key={tk.id} className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-2">
+                                  <div className="flex items-center justify-between text-[10px] font-bold">
+                                    <span className="text-slate-400 font-mono">{tk.id}</span>
+                                    <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">{t.tasks.priority[tk.priority]}</span>
+                                  </div>
+                                  <p className="text-xs font-bold">{isRtl ? tk.titleAr : tk.titleEn}</p>
+                                  <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                                    <span className={`w-5 h-5 rounded-full ${emp.color} text-white flex items-center justify-center text-[9px] font-bold`}>{emp.avatar}</span>
+                                    <button onClick={() => moveTask(tk.id, tk.status)} className="text-[10px] font-bold px-2 py-1 rounded bg-slate-100 hover:bg-indigo-50 text-slate-700">{t.tasks.moveNext}</button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* 3. BOOKINGS */}
+                {activeTab === 'bookings' && (
+                  <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                    <div className="p-5 border-b border-slate-100">
+                      <h1 className="text-xl font-extrabold">{t.nav.bookings}</h1>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500">
+                          <tr>
+                            <th className="py-3 px-4 text-start">PNR</th>
+                            <th className="py-3 px-4 text-start">{isRtl ? 'العميل' : 'Client'}</th>
+                            <th className="py-3 px-4 text-start">{isRtl ? 'المسار' : 'Route'}</th>
+                            <th className="py-3 px-4 text-start">{isRtl ? 'المبلغ' : 'Amount'}</th>
+                            <th className="py-3 px-4 text-start">{isRtl ? 'الدفع' : 'Method'}</th>
+                            <th className="py-3 px-4 text-start">{isRtl ? 'الحالة' : 'Status'}</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {bookings.map((b) => (
+                            <tr key={b.id} className="hover:bg-slate-50">
+                              <td className="py-3 px-4 font-mono text-xs font-bold text-indigo-600">{b.id}</td>
+                              <td className="py-3 px-4 font-bold">{isRtl ? b.clientAr : b.clientEn}</td>
+                              <td className="py-3 px-4 text-xs">{b.route}</td>
+                              <td className="py-3 px-4 text-xs font-bold">{formatMoney(b.amountUsd)}</td>
+                              <td className="py-3 px-4 text-xs">{b.method}</td>
+                              <td className="py-3 px-4">{badge(b.status)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {/* 4. FINANCE / BANKAK */}
+                {activeTab === 'finance' && (
+                  <div className="space-y-6">
+                    <h1 className="text-2xl font-extrabold">{t.nav.finance}</h1>
+                    <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                      <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+                        <h2 className="font-bold">{isRtl ? 'طابور التحقق من إشعارات بنكك' : 'Bankak Verification Queue'}</h2>
+                        <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">{pendingBankakCount}</span>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500">
+                            <tr>
+                              <th className="py-3 px-4 text-start">TXN</th>
+                              <th className="py-3 px-4 text-start">{isRtl ? 'المحوّل' : 'Sender'}</th>
+                              <th className="py-3 px-4 text-start">PNR</th>
+                              <th className="py-3 px-4 text-start">SDG</th>
+                              <th className="py-3 px-4 text-start">{isRtl ? 'الحالة' : 'Status'}</th>
+                              <th className="py-3 px-4 text-center">{isRtl ? 'إجراء' : 'Action'}</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {bankak.map((item) => (
+                              <tr key={item.id}>
+                                <td className="py-3 px-4 font-mono text-xs font-bold">{item.txId}</td>
+                                <td className="py-3 px-4 font-semibold">{isRtl ? item.senderAr : item.senderEn}</td>
+                                <td className="py-3 px-4 font-mono text-xs text-indigo-600 font-bold">{item.pnr}</td>
+                                <td className="py-3 px-4 text-xs font-extrabold">{item.amountSdg.toLocaleString()} SDG</td>
+                                <td className="py-3 px-4">{badge(item.status)}</td>
+                                <td className="py-3 px-4 text-center">
+                                  {item.status === 'verifying' ? (
+                                    <div className="inline-flex gap-2">
+                                      <button onClick={() => handleBankak(item.id, 'approved')} className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold">{isRtl ? 'اعتماد' : 'Approve'}</button>
+                                      <button onClick={() => handleBankak(item.id, 'rejected')} className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">{isRtl ? 'رفض' : 'Reject'}</button>
+                                    </div>
+                                  ) : '—'}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 5. ATTENDANCE / HR */}
+                {(activeTab === 'attendance' || activeTab === 'hr') && (
+                  <div className="space-y-6">
+                    <h1 className="text-2xl font-extrabold">{activeTab === 'hr' ? t.attendance.hrTitle : t.attendance.title}</h1>
+                    <div className="bg-white rounded-2xl p-6 border border-slate-200 space-y-4">
+                      <div className="flex flex-wrap gap-2">
+                        {[
+                          { id: 'inside', label: t.attendance.inside },
+                          { id: 'outside', label: t.attendance.outside },
+                          { id: 'offline', label: t.attendance.offline },
+                        ].map((opt) => (
+                          <button key={opt.id} onClick={() => setSimLoc(opt.id)} className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${simLoc === opt.id ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-700'}`}>{opt.label}</button>
+                        ))}
+                      </div>
+                      <button
+                        onClick={() => setMyAttStatus(myAttStatus === 'in' ? 'out' : 'in')}
+                        className={`px-6 py-3 rounded-xl text-white text-sm font-bold ${myAttStatus === 'in' ? 'bg-rose-600' : simLoc === 'outside' ? 'bg-amber-600' : 'bg-emerald-600'}`}
+                      >
+                        {myAttStatus === 'in' ? t.attendance.checkOutBtn : simLoc === 'outside' ? t.attendance.remoteBtn : t.attendance.checkInBtn}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* 6. CLIENTS */}
+                {activeTab === 'clients' && (
+                  <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                    <div className="p-5 border-b border-slate-100"><h1 className="text-xl font-extrabold">{t.nav.clients}</h1></div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500">
+                          <tr>
+                            <th className="py-3 px-4 text-start">{isRtl ? 'العميل' : 'Client'}</th>
+                            <th className="py-3 px-4 text-start">{isRtl ? 'رقم الجواز' : 'Passport'}</th>
+                            <th className="py-3 px-4 text-start">{isRtl ? 'الانتهاء' : 'Expiry'}</th>
+                            <th className="py-3 px-4 text-center">WhatsApp</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {INITIAL_CLIENTS.map((c) => (
+                            <tr key={c.id}>
+                              <td className="py-3 px-4 font-bold">{isRtl ? c.nameAr : c.nameEn}</td>
+                              <td className="py-3 px-4 font-mono text-xs">{c.passport}</td>
+                              <td className="py-3 px-4 text-xs">{c.expiry}</td>
+                              <td className="py-3 px-4 text-center">
+                                <a href={`https://wa.me/${c.phone}`} target="_blank" className="px-3 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">WhatsApp</a>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {/* 7. SUPPLIERS */}
+                {activeTab === 'suppliers' && (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {INITIAL_SUPPLIERS.map((s) => (
+                      <div key={s.id} className="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
+                        <h3 className="font-extrabold">{s.name}</h3>
+                        <p className="text-xs text-slate-500">{isRtl ? s.catAr : s.catEn}</p>
+                        <div className="text-xs font-bold">{formatMoney(s.usedUsd)} / {formatMoney(s.limitUsd)}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* 8. ARCHITECTURE */}
+                {activeTab === 'architecture' && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="bg-white p-5 rounded-2xl border border-slate-200"><h3 className="font-extrabold">{isRtl ? 'العمل بدون إنترنت (Offline-First)' : 'Offline-First Mode'}</h3><p className="text-xs text-slate-600 mt-1">{isRtl ? 'تخزين محلي مع مزامنة تلقائية فور عودة الشبكة.' : 'Local caching with automatic sync.'}</p></div>
+                    <div className="bg-white p-5 rounded-2xl border border-slate-200"><h3 className="font-extrabold">{isRtl ? 'دعم بنكك وتعدد العملات' : 'Bankak & Multi-Currency'}</h3><p className="text-xs text-slate-600 mt-1">{isRtl ? 'مصمم للواقع المصرفي في السودان (SDG / USD / SAR).' : 'Engineered for Sudan banking (SDG / USD / SAR).'}</p></div>
+                  </div>
+                )}
+              </main>
+            </div>
+
+            {/* Account Switcher Modal */}
+            {showSwitcher && (
+              <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+                <div className="bg-white rounded-2xl w-full max-w-md border border-slate-200 shadow-2xl overflow-hidden">
+                  <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                    <div>
+                      <h3 className="text-base font-extrabold">{t.switcher.title}</h3>
+                      <p className="text-xs text-slate-500">{t.switcher.subtitle}</p>
+                    </div>
+                    <button onClick={() => setShowSwitcher(false)} className="p-1.5 text-slate-400">✕</button>
+                  </div>
+                  <div className="p-4 space-y-2.5">
+                    {EMPLOYEE_ACCOUNTS.map((emp) => (
+                      <button key={emp.id} onClick={() => switchAccount(emp)} className={`w-full flex items-center justify-between p-3 rounded-xl border text-start ${emp.id === currentUserId ? 'bg-indigo-50 border-indigo-400' : 'border-slate-200 hover:bg-slate-50'}`}>
+                        <div className="flex items-center gap-3">
+                          <div className={`w-9 h-9 rounded-full ${emp.color} text-white flex items-center justify-center font-bold text-xs`}>{emp.avatar}</div>
+                          <div>
+                            <p className="text-sm font-bold">{isRtl ? emp.nameAr : emp.nameEn}</p>
+                            <p className="text-xs text-slate-500">{t.roles[emp.role]}</p>
+                          </div>
+                        </div>
+                        {emp.id === currentUserId && <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-indigo-600 text-white">{t.switcher.current}</span>}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    </script>
+  </body>
+</html>
